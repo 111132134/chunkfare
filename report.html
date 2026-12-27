@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Chunkfare · 入口账单</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#edf1f6;color:#172844;font:15px/1.5 -apple-system,BlinkMacSystemFont,sans-serif}
+main,header>div{width:min(1140px,92%);margin:auto}
+header{background:#12264a;color:white}
+header>div,.split,nav,.choice{display:flex;justify-content:space-between;align-items:center;gap:14px}
+header>div{height:72px}
+.brand{font:700 25px Avenir Next,sans-serif;letter-spacing:-1px;display:flex;align-items:center;gap:12px}
+small{color:#556882;font-size:13px}
+header small{font:13px Menlo,monospace;color:#b0c5ea}
+h1{font-size:32px;letter-spacing:-1px;margin:0}
+h2{font:600 22px Menlo,monospace;margin:0;overflow-wrap:anywhere}
+.top{padding:33px 0 20px}
+button{cursor:pointer;font:inherit;color:inherit;background:none;border:0}
+button:focus-visible{outline:3px solid #dd5b31;outline-offset:3px}
+.choice{border-radius:9px;padding:4px;background:#dce4ef;gap:2px;font-size:14px}
+.choice button{padding:7px 17px;border-radius:6px}
+.choice button[aria-pressed=true]{background:white;color:#244eba;box-shadow:0 1px 4px #10274c18;font-weight:600}
+section{background:white;border:1px solid #dce3ee;border-radius:14px;margin-bottom:20px;padding:22px 28px}
+nav{justify-content:flex-start;flex-wrap:wrap;color:#51627e;font-size:13px;gap:20px}
+nav span:before{content:"";display:inline-block;vertical-align:-1px;width:14px;height:12px;border-radius:3px;margin-right:7px}
+nav span:first-child:before,.first{background:#2859d8}
+nav span:nth-child(2):before,.late{background:repeating-linear-gradient(115deg,#91e4db,#91e4db 5px,#c3f4ed 5px,#c3f4ed 8px)}
+nav span:last-child:before{border-left:2px dashed #cb4d25;width:1px;border-radius:0}
+#routes{margin:19px -12px 0}
+.route{width:100%;display:grid;grid-template-columns:20% 1fr 12% 13%;align-items:center;gap:12px;text-align:left;padding:18px 12px;border-radius:8px}
+.route:hover{background:#f6f8fb}
+.route[aria-pressed=true]{background:#edf3ff;color:#1846b7}
+.track{display:flex;height:24px;position:relative;border-radius:4px;background:#eef2f7}
+.first{border-radius:4px 0 0 4px}
+.late{border-radius:0 4px 4px 0}
+.track i{position:absolute;bottom:-6px;top:-6px;border-left:2px dashed #cb4d25}
+code,strong{font:14px Menlo,monospace;overflow-wrap:anywhere}
+strong{font-weight:bold}
+.end{text-align:right}
+.warn{color:#bd3e16}
+.ok{color:#1c725e}
+#detail{padding-top:26px}
+#detail>.split{margin-bottom:20px;flex-wrap:wrap}
+.row{display:grid;grid-template-columns:3fr .8fr 1fr 2.5fr;gap:14px;align-items:center;border-top:1px solid #e9edf3;padding:12px 0;overflow-wrap:anywhere}
+.row small{overflow-wrap:anywhere}
+.head{font-size:13px;color:#51627e}
+.label{font-size:13px;color:#1846b7}
+.label.lazy{color:#187565}
+#total{font:14px/1.6 Menlo,monospace}
+footer{padding:0 0 26px}
+@media(max-width:700px){
+ header>div{height:60px}header small{font-size:11px}.brand{font-size:20px;gap:7px}
+ h1{font-size:24px}h2{font-size:18px}.top{padding:20px 0 16px}
+ .choice button{padding:6px 10px}section{padding:18px 16px}nav{gap:10px;font-size:12px}
+ #routes{margin:15px -6px 0}.route{grid-template-columns:1fr auto auto;gap:12px;padding:14px 8px}
+ .track{grid-row:2;grid-column:1/-1;height:15px}
+ .row{grid-template-columns:1fr auto auto;gap:5px 10px}.row small{grid-column:1/-1}.head span:last-child{display:none}
+ code,strong{font-size:13px}#detail>.split{gap:8px}
+}
+</style>
+<header><div><div class="brand"><svg width="34" height="32" viewBox="0 0 34 32" aria-hidden="true"><path fill="#78dfd4" d="M0 8 16 0l17 8-17 8z"/><path fill="#adcbff" d="m0 12 16 8 17-8v7l-17 8L0 19z"/><path fill="#6295ff" d="M0 22l16 8 17-8v2l-17 8-16-8z"/></svg>Chunkfare</div><small>VITE / MANIFEST</small></div></header>
+<main>
+<div class="split top"><h1>入口账单</h1><div class="choice"><button id="gzip">gzip</button><button id="bytes">原始</button></div></div>
+<section><nav><span>初始</span><span>按需</span><span id="limit"></span></nav><div id="routes"></div></section>
+<section id="detail"><div class="split"><h2></h2><div id="total"></div></div>
+<div class="row head"><span>资源路径</span><span>加载</span><span>大小 ↓</span><span>还用在</span></div>
+<div id="files"></div></section>
+<footer><small>按入口独立计费。按需列合并全部动态分支，扣除已计入初始的文件。</small></footer>
+</main>
+<script>
+const data = JSON.parse(/*REPORT*/);
+const $ = s => document.querySelector(s);
+const fmt = x => x.toLocaleString('en-US')+' B';
+let active=data.entries[0], unit='gzip';
+function el(tag, text, cls=''){
+  const node=document.createElement(tag);
+  node.className=cls;
+  node.textContent=text;
+  return node;
+}
+function select(entry){
+  active=entry;
+  data.entries.forEach((item,i)=>$('#routes').children[i].setAttribute('aria-pressed',item===entry));
+  $('h2').textContent=entry.name;
+  $('#total').textContent='初始 '+fmt(entry.initial[unit])+'  /  按需 '+fmt(entry.lazy[unit]);
+  $('#files').replaceChildren();
+  for (const [path,file] of Object.entries(data.resources).sort((a,b)=>b[1][unit]-a[1][unit])){
+    const owners=[...file.initial,...file.lazy];
+    if (!owners.includes(entry.name)) continue;
+    const first=file.initial.includes(entry.name);
+    const row=el('div','','row');
+    row.append(el('code',path),el('span',first?'初始':'按需',first?'label':'label lazy'),
+      el('code',fmt(file[unit])),el('small',owners.filter(x=>x!==entry.name).join(' · ')||'独用'));
+    $('#files').append(row);
+  }
+}
+function render(key){
+  unit=key;
+  for (const btn of document.querySelectorAll('.choice button')) btn.setAttribute('aria-pressed',btn.id===key);
+  const budget=key==='gzip'?data.budget:null;
+  $('#limit').hidden=budget===null;
+  $('#limit').textContent='初始上限 '+fmt(budget||0);
+  const max=data.entries.reduce((m,e)=>Math.max(m,e.initial[key]+e.lazy[key]),budget||1);
+  const pct=n=>100*n/max+'%';
+  $('#routes').replaceChildren();
+  for (const entry of data.entries){
+    const button=el('button','','route');
+    const bar=el('span','','track');
+    for(const phase of ['initial','lazy']){
+      const part=el('span','',phase==='initial'?'first':'late');
+      part.style.width=pct(entry[phase][key]);
+      bar.append(part);
+    }
+    if(budget!==null){
+      const line=el('i','');
+      line.style.left=pct(budget);
+      bar.append(line);
+    }
+    const delta=entry.initial[key]-budget;
+    const label=budget===null?entry.initial.count+' 项初始':(delta>0?'超出 ':'余 ')+fmt(Math.abs(delta));
+    button.append(el('strong',entry.name),bar,el('code',fmt(entry.initial[key]),'end'),
+      el('small',label,'end '+(budget===null?'':delta>0?'warn':'ok')));
+    button.onclick=()=>select(entry);
+    $('#routes').append(button);
+  }
+  select(active);
+}
+for (const button of document.querySelectorAll(".choice button")) button.onclick=()=>render(button.id);
+render('gzip');
+</script>
+</html>

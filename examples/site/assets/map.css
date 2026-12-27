@@ -1,0 +1,2 @@
+.map { position: relative; height: 200px; background: linear-gradient(155deg, #ffd99a 50%, #adcde5 50%); }
+.map button { position: absolute; padding: 4px 8px 4px 28px; background: white url(marker.svg) no-repeat 6px center; border-radius: 6px; }

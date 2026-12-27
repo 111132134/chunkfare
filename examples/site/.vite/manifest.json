@@ -1,0 +1,8 @@
+{
+  "atlas.html":{"file":"assets/atlas.js","isEntry":true,"imports":["_common.js","_map.js"],"css":["assets/map.css"],"dynamicImports":["export.js"]},
+  "index.html":{"file":"assets/home.js","isEntry":true,"imports":["_common.js"],"dynamicImports":["_map.js"]},
+  "notes.html":{"file":"assets/notes.js","isEntry":true,"imports":["_common.js"],"dynamicImports":["export.js"]},
+  "_map.js":{"file":"assets/map.js","css":["assets/map.css"],"assets":["assets/marker.svg"],"imports":["_common.js"]},
+  "_common.js":{"file":"assets/common.js","css":["assets/base.css"]},
+  "export.js":{"file":"assets/export.js","isDynamicEntry":true,"imports":["_common.js"]}
+}
